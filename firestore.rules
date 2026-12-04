@@ -1,0 +1,256 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: recipes
+    // Document ID: {recipeId} (UUID string matching data.id)
+    // Fields:
+    //   - id: string (required, immutable, 1..128 chars, must equal recipeId)
+    //   - title: string (required, 3..100 chars)
+    //   - description: string (required, 0..500 chars)
+    //   - category: string (required, enum: Breakfast, Lunch, Dinner, Dessert, Snacks, Drinks)
+    //   - difficulty: string (required, enum: Easy, Medium, Hard)
+    //   - prepTimeMinutes: int (required, 0..1440)
+    //   - cookTimeMinutes: int (required, 0..1440)
+    //   - servings: int (required, 1..100)
+    //   - imagePath: string (required, 0..2048 chars; empty, local path, or http/https URL)
+    //   - ingredients: list (required, 1..100 ingredient maps: {name, quantity, isCompleted})
+    //   - steps: list (required, 1..100 step strings)
+    //   - isFavorite: bool (required)
+    //   - authorId: string (optional, 1..128 chars; Firebase Auth UID, immutable once set)
+    //   - authorName: string (optional, 1..100 chars)
+    //   - source: string (required, immutable, enum: community, chef_seed, mealdb)
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated via Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns an existing resource based on its authorId field
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify authorId is unchanged on create when present
+    function uidUnchanged() {
+      return !('authorId' in request.resource.data) ||
+             request.resource.data.authorId == request.auth.uid;
+    }
+
+    // Ensure authorId is not modified when already set on the existing document
+    function uidNotModified() {
+      return !('authorId' in resource.data) ||
+             (('authorId' in request.resource.data) &&
+              request.resource.data.authorId == resource.data.authorId);
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string length bounds
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+             data[field].size() >= minLen &&
+             data[field].size() <= maxLen;
+    }
+
+    // Validate optional string field if present
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    // Validate immutable fields remain unchanged on full update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (recipes)
+    // ===============================================================
+
+    function isValidCategory(category) {
+      return category is string &&
+             category in ['Breakfast', 'Lunch', 'Dinner', 'Dessert', 'Snacks', 'Drinks'];
+    }
+
+    function isValidDifficulty(difficulty) {
+      return difficulty is string &&
+             difficulty in ['Easy', 'Medium', 'Hard'];
+    }
+
+    function isValidSource(source) {
+      return source is string &&
+             source in ['community', 'chef_seed', 'mealdb'];
+    }
+
+    function isValidIngredient(item) {
+      return item is map &&
+             item.keys().hasAll(['name', 'quantity']) &&
+             item.keys().hasOnly(['name', 'quantity', 'isCompleted']) &&
+             item.name is string &&
+             item.name.size() >= 1 &&
+             item.name.size() <= 120 &&
+             item.quantity is string &&
+             item.quantity.size() <= 80 &&
+             (!('isCompleted' in item) ||
+              item.isCompleted is bool ||
+              (item.isCompleted is int && (item.isCompleted == 0 || item.isCompleted == 1)));
+    }
+
+    function isValidStep(step) {
+      return step is string &&
+             step.size() >= 1 &&
+             step.size() <= 2000;
+    }
+
+    // Validates full recipe schema, types, bounds, and allowed keys
+    function isValidRecipe(recipeId, data) {
+      let requiredFields = [
+        'id',
+        'title',
+        'description',
+        'category',
+        'difficulty',
+        'prepTimeMinutes',
+        'cookTimeMinutes',
+        'servings',
+        'imagePath',
+        'ingredients',
+        'steps',
+        'isFavorite',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'id',
+        'title',
+        'description',
+        'category',
+        'difficulty',
+        'prepTimeMinutes',
+        'cookTimeMinutes',
+        'servings',
+        'imagePath',
+        'ingredients',
+        'steps',
+        'isFavorite',
+        'authorId',
+        'authorName',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasRequiredFields(requiredFields) &&
+             hasOnlyAllowedFields(allowedFields) &&
+             validStringLength(data, 'id', 1, 128) &&
+             data.id == recipeId &&
+             validStringLength(data, 'title', 3, 100) &&
+             validStringLength(data, 'description', 0, 500) &&
+             isValidCategory(data.category) &&
+             isValidDifficulty(data.difficulty) &&
+             data.prepTimeMinutes is int &&
+             data.prepTimeMinutes >= 0 &&
+             data.prepTimeMinutes <= 1440 &&
+             data.cookTimeMinutes is int &&
+             data.cookTimeMinutes >= 0 &&
+             data.cookTimeMinutes <= 1440 &&
+             data.servings is int &&
+             data.servings >= 1 &&
+             data.servings <= 100 &&
+             validStringLength(data, 'imagePath', 0, 2048) &&
+             data.ingredients is list &&
+             data.ingredients.size() >= 1 &&
+             data.ingredients.size() <= 100 &&
+             isValidIngredient(data.ingredients[0]) &&
+             isValidIngredient(data.ingredients[data.ingredients.size() - 1]) &&
+             data.steps is list &&
+             data.steps.size() >= 1 &&
+             data.steps.size() <= 100 &&
+             isValidStep(data.steps[0]) &&
+             isValidStep(data.steps[data.steps.size() - 1]) &&
+             data.isFavorite is bool &&
+             isValidOptionalString(data, 'authorId', 1, 128) &&
+             isValidOptionalString(data, 'authorName', 1, 100) &&
+             isValidSource(data.source) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // Allows toggling only isFavorite and updatedAt without altering any other field
+    function isFavoriteToggleUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isFavorite', 'updatedAt']) &&
+             request.resource.data.isFavorite is bool &&
+             request.resource.data.updatedAt is timestamp;
+    }
+
+    // Checks whether an authenticated user can modify or delete an existing recipe:
+    // either they own it via authorId, or it is an unowned/seeded recipe without authorId
+    function canManageExistingRecipe() {
+      return ('authorId' in resource.data && isOwner(resource.data.authorId)) ||
+             !('authorId' in resource.data);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /recipes/{recipeId} {
+      // Publicly readable so guests and signed-in users can browse all dishes
+      allow read: if true;
+
+      // Create: valid recipe data, and either signed-in user claiming own authorId
+      // or initial unowned chef_seed recipe
+      allow create: if isValidRecipe(recipeId, request.resource.data) &&
+                       (
+                         (isAuthenticated() &&
+                          ('authorId' in request.resource.data) &&
+                          uidUnchanged()) ||
+                         (!('authorId' in request.resource.data) &&
+                          request.resource.data.source == 'chef_seed')
+                       );
+
+      // Update: either favorite toggle on ['isFavorite', 'updatedAt'], or
+      // authenticated owner/unowned-seed full valid update with immutable fields preserved
+      allow update: if isFavoriteToggleUpdate() ||
+                       (isAuthenticated() &&
+                        isValidRecipe(recipeId, request.resource.data) &&
+                        areImmutableFieldsUnchanged(['id', 'createdAt', 'source']) &&
+                        canManageExistingRecipe() &&
+                        uidUnchanged() &&
+                        uidNotModified());
+
+      // Delete: authenticated owner or unowned/seeded recipe
+      allow delete: if isAuthenticated() && canManageExistingRecipe();
+    }
+
+    // Default deny all other collections and paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

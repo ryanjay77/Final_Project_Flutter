@@ -302,6 +302,11 @@ class DatabaseSeeder {
         createdAt: now,
         updatedAt: now,
       ),
-    ];
+    ]
+        .map((r) => r.copyWith(
+              source: 'chef_seed',
+              authorName: 'Kusina Classics',
+            ))
+        .toList();
   }
 }

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/errors/app_exceptions.dart';
 import '../../../../core/utils/image_helper.dart';
 import '../../../../core/utils/recipe_validators.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/models/ingredient.dart';
 import '../../domain/models/recipe.dart';
 import '../controllers/recipe_controller.dart';
@@ -50,6 +51,9 @@ class _AddEditRecipeScreenState extends ConsumerState<AddEditRecipeScreen> {
   String _difficulty = RecipeDifficulty.medium;
   String _imagePath = '';
   bool _isFavorite = false;
+  String? _authorId;
+  String? _authorName;
+  String _source = 'community';
   DateTime? _createdAt;
 
   final List<_IngredientControllers> _ingredientRows = [];
@@ -100,6 +104,9 @@ class _AddEditRecipeScreenState extends ConsumerState<AddEditRecipeScreen> {
         _difficulty = recipe.difficulty;
         _imagePath = recipe.imagePath;
         _isFavorite = recipe.isFavorite;
+        _authorId = recipe.authorId;
+        _authorName = recipe.authorName;
+        _source = recipe.source;
         _createdAt = recipe.createdAt;
 
         _ingredientRows.clear();
@@ -337,6 +344,17 @@ class _AddEditRecipeScreenState extends ConsumerState<AddEditRecipeScreen> {
       return;
     }
 
+    final currentUser = ref.read(currentUserProvider);
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in first to post or update a dish.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     final isEditing = widget.recipeId != null;
     final id = widget.recipeId ?? const Uuid().v4();
     final now = DateTime.now();
@@ -354,6 +372,11 @@ class _AddEditRecipeScreenState extends ConsumerState<AddEditRecipeScreen> {
       ingredients: ingredients,
       steps: steps,
       isFavorite: _isFavorite,
+      authorId: isEditing ? (_authorId ?? currentUser.uid) : currentUser.uid,
+      authorName: isEditing
+          ? (_authorName ?? currentUser.effectiveName)
+          : currentUser.effectiveName,
+      source: isEditing ? _source : 'community',
       createdAt: _createdAt ?? now,
       updatedAt: now,
     );
@@ -433,6 +456,56 @@ class _AddEditRecipeScreenState extends ConsumerState<AddEditRecipeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isEditing = widget.recipeId != null;
+    final currentUser = ref.watch(currentUserProvider);
+
+    if (currentUser == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(isEditing ? 'Edit Dish' : 'Post a Dish')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.lock_person_rounded,
+                  size: 64,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Sign In to Post Your Dish',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Create an account or sign in so your posted dishes are saved under your chef name.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.grey.shade600,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: () => context.push('/login'),
+                  icon: const Icon(Icons.login_rounded),
+                  label: const Text('Sign In'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/register'),
+                  icon: const Icon(Icons.person_add_outlined),
+                  label: const Text('Create Account'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     if (_isLoading) {
       return Scaffold(

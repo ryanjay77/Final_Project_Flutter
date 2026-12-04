@@ -107,6 +107,19 @@ class RecipeCard extends StatelessWidget {
                       height: 1.2,
                     ),
                   ),
+                  if (recipe.authorName != null &&
+                      recipe.authorName!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'By ${recipe.authorName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [

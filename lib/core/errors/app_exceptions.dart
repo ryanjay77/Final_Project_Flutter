@@ -56,3 +56,44 @@ class FirestoreStorageException extends AppException {
     );
   }
 }
+
+/// Thrown when Firebase Authentication fails.
+class AppAuthException extends AppException {
+  final String? code;
+  final Object? cause;
+
+  const AppAuthException(
+    super.message, {
+    this.code,
+    this.cause,
+  });
+
+  /// Maps a [FirebaseException] (including FirebaseAuthException) to a readable message.
+  factory AppAuthException.fromFirebaseException(FirebaseException e) {
+    final mappedMessage = switch (e.code) {
+      'invalid-email' => 'Please enter a valid email address.',
+      'user-disabled' => 'This account has been disabled.',
+      'user-not-found' => 'No account found with that email address.',
+      'wrong-password' ||
+      'invalid-credential' =>
+        'Incorrect email or password. Please try again.',
+      'email-already-in-use' =>
+        'An account already exists with that email address.',
+      'weak-password' =>
+        'Password is too weak. Please use at least 6 characters.',
+      'operation-not-allowed' =>
+        'Email/password sign-in is not enabled in Firebase Authentication yet.',
+      'too-many-requests' =>
+        'Too many attempts. Please wait a moment and try again.',
+      'network-request-failed' =>
+        'Network error. Check your internet connection and try again.',
+      _ => e.message ?? 'Authentication failed (${e.code}).',
+    };
+
+    return AppAuthException(
+      mappedMessage,
+      code: e.code,
+      cause: e,
+    );
+  }
+}

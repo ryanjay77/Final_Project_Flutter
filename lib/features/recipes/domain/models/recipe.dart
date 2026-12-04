@@ -44,6 +44,9 @@ class Recipe {
   final List<Ingredient> ingredients;
   final List<String> steps;
   final bool isFavorite;
+  final String? authorId;
+  final String? authorName;
+  final String source;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -60,6 +63,9 @@ class Recipe {
     required this.ingredients,
     required this.steps,
     this.isFavorite = false,
+    this.authorId,
+    this.authorName,
+    this.source = 'community',
     required this.createdAt,
     required this.updatedAt,
   });
@@ -79,6 +85,9 @@ class Recipe {
     List<Ingredient>? ingredients,
     List<String>? steps,
     bool? isFavorite,
+    String? authorId,
+    String? authorName,
+    String? source,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -95,6 +104,9 @@ class Recipe {
       ingredients: ingredients ?? this.ingredients,
       steps: steps ?? this.steps,
       isFavorite: isFavorite ?? this.isFavorite,
+      authorId: authorId ?? this.authorId,
+      authorName: authorName ?? this.authorName,
+      source: source ?? this.source,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -115,6 +127,10 @@ class Recipe {
       'ingredients': ingredients.map((e) => e.toMap()).toList(),
       'steps': steps,
       'isFavorite': isFavorite,
+      if (authorId != null && authorId!.isNotEmpty) 'authorId': authorId,
+      if (authorName != null && authorName!.isNotEmpty)
+        'authorName': authorName,
+      'source': source,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
@@ -171,6 +187,9 @@ class Recipe {
       ingredients: parsedIngredients,
       steps: parsedSteps,
       isFavorite: data['isFavorite'] == true || data['isFavorite'] == 1,
+      authorId: data['authorId'] as String?,
+      authorName: data['authorName'] as String?,
+      source: data['source'] as String? ?? 'community',
       createdAt: parseDate(data['createdAt']),
       updatedAt: parseDate(data['updatedAt']),
     );

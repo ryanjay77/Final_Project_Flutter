@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/models/recipe.dart';
 import '../controllers/recipe_controller.dart';
 import '../controllers/recipe_filter_controller.dart';
@@ -190,11 +191,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  void _openPostDish(BuildContext context) {
+    final user = ref.read(currentUserProvider);
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Please sign in or register to post your dish.'),
+          action: SnackBarAction(
+            label: 'Sign In',
+            onPressed: () => context.push('/login'),
+          ),
+        ),
+      );
+      context.push('/login');
+      return;
+    }
+    context.push('/recipe/add');
+  }
+
+  bool _canModifyRecipe(Recipe recipe) {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return false;
+    if (recipe.authorId == null || recipe.authorId!.isEmpty) return true;
+    return recipe.authorId == user.uid;
+  }
+
   @override
   Widget build(BuildContext context) {
     final recipesAsync = ref.watch(recipeListProvider);
     final filter = ref.watch(recipeFilterProvider);
     final filterNotifier = ref.read(recipeFilterProvider.notifier);
+    final currentUser = ref.watch(currentUserProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -202,7 +229,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.travel_explore_rounded),
-            tooltip: 'Filipino Online Recipes (API)',
+            tooltip: 'Filipino Online Recipes (MealDB API)',
             onPressed: () => context.push('/explore-api'),
           ),
           IconButton(
@@ -216,12 +243,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               });
             },
           ),
+          if (currentUser != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: IconButton(
+                tooltip: 'Signed in as ${currentUser.effectiveName}',
+                onPressed: () => context.go('/settings'),
+                icon: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                  child: Text(
+                    currentUser.effectiveName[0].toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            TextButton.icon(
+              onPressed: () => context.push('/login'),
+              icon: const Icon(Icons.login_rounded, size: 18),
+              label: const Text('Sign In'),
+            ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/recipe/add'),
+        onPressed: () => _openPostDish(context),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New Recipe'),
+        label: const Text('Post Dish'),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -275,8 +328,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       icon: Icons.menu_book_rounded,
                       title: 'Your Recipe Book is Empty',
                       message: 'Add your first culinary creation and start cooking!',
-                      actionLabel: 'Create First Recipe',
-                      onAction: () => context.push('/recipe/add'),
+                      actionLabel: 'Post First Dish',
+                      onAction: () => _openPostDish(context),
                     );
                   }
 
@@ -286,7 +339,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
-                        childAspectRatio: 0.72,
+                        childAspectRatio: 0.66,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
                       ),
@@ -337,6 +390,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                         confirmDismiss: (direction) async {
+                          if (!_canModifyRecipe(recipe)) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ref.read(currentUserProvider) == null
+                                      ? 'Please sign in to delete recipes.'
+                                      : 'Only ${recipe.authorName ?? "the author"} can delete this posted dish.',
+                                ),
+                                action: ref.read(currentUserProvider) == null
+                                    ? SnackBarAction(
+                                        label: 'Sign In',
+                                        onPressed: () => context.push('/login'),
+                                      )
+                                    : null,
+                              ),
+                            );
+                            return false;
+                          }
+
                           return await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(

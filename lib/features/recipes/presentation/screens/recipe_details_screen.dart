@@ -7,6 +7,7 @@ import '../../../../core/utils/image_helper.dart';
 import '../../../../core/utils/quantity_scaler.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/models/recipe.dart';
 import '../controllers/recipe_controller.dart';
 import '../widgets/difficulty_badge.dart';
@@ -157,6 +158,11 @@ class _RecipeDetailsScreenState extends ConsumerState<RecipeDetailsScreen> {
 
           final currentServings = _customServings ?? recipe.servings;
           final scaleMultiplier = currentServings / recipe.servings;
+          final currentUser = ref.watch(currentUserProvider);
+          final canModify = currentUser != null &&
+              (recipe.authorId == null ||
+                  recipe.authorId!.isEmpty ||
+                  recipe.authorId == currentUser.uid);
 
           return CustomScrollView(
             slivers: [
@@ -210,24 +216,26 @@ class _RecipeDetailsScreenState extends ConsumerState<RecipeDetailsScreen> {
                       tooltip: 'Toggle favorite',
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  CircleAvatar(
-                    backgroundColor: Colors.black.withValues(alpha: 0.4),
-                    child: IconButton(
-                      icon: const Icon(Icons.edit_rounded, color: Colors.white),
-                      onPressed: () => context.push('/recipe/edit/${recipe.id}'),
-                      tooltip: 'Edit recipe',
+                  if (canModify) ...[
+                    const SizedBox(width: 8),
+                    CircleAvatar(
+                      backgroundColor: Colors.black.withValues(alpha: 0.4),
+                      child: IconButton(
+                        icon: const Icon(Icons.edit_rounded, color: Colors.white),
+                        onPressed: () => context.push('/recipe/edit/${recipe.id}'),
+                        tooltip: 'Edit recipe',
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  CircleAvatar(
-                    backgroundColor: Colors.black.withValues(alpha: 0.4),
-                    child: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
-                      onPressed: () => _confirmDelete(context, recipe),
-                      tooltip: 'Delete recipe',
+                    const SizedBox(width: 8),
+                    CircleAvatar(
+                      backgroundColor: Colors.black.withValues(alpha: 0.4),
+                      child: IconButton(
+                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                        onPressed: () => _confirmDelete(context, recipe),
+                        tooltip: 'Delete recipe',
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(width: 12),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
@@ -294,6 +302,18 @@ class _RecipeDetailsScreenState extends ConsumerState<RecipeDetailsScreen> {
                                 ],
                               ),
                             ),
+                            if (recipe.authorName != null &&
+                                recipe.authorName!.trim().isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Posted by ${recipe.authorName}',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
