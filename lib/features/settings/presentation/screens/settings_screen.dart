@@ -302,9 +302,9 @@ class SettingsScreen extends ConsumerWidget {
                 const Divider(height: 1),
                 const ListTile(
                   leading: Icon(Icons.cloud_done_rounded, color: Colors.green),
-                  title: Text('Cloud Firestore Sync'),
+                  title: Text('Cloud Firestore (Online)'),
                   subtitle: Text(
-                      'Real-time cloud CRUD with built-in offline persistence'),
+                      'Real-time online Cloud Firestore storage'),
                 ),
               ],
             ),

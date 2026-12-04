@@ -10,12 +10,12 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase and enable Cloud Firestore offline persistence
+  // Initialize Firebase and configure Cloud Firestore for online-only mode
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
   FirebaseFirestore.instance.settings = const Settings(
-    persistenceEnabled: true,
+    persistenceEnabled: false,
   );
 
   // Pre-initialize SharedPreferences for persistent settings and seed tracking
