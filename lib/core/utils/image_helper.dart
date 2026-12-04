@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// Renders local file or network images reliably with loading and error states.
+/// Renders network, blob (Web), base64 data URI, asset, or local file images safely across platforms.
 class RecipeImageView extends StatelessWidget {
   final String imagePath;
   final double? width;
@@ -20,13 +22,29 @@ class RecipeImageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget content;
     final path = imagePath.trim();
+    final Widget content = _buildImageContent(context, path);
 
+    if (borderRadius != null) {
+      return ClipRRect(
+        borderRadius: borderRadius!,
+        child: content,
+      );
+    }
+
+    return content;
+  }
+
+  Widget _buildImageContent(BuildContext context, String path) {
     if (path.isEmpty) {
-      content = _buildPlaceholder(context);
-    } else if (path.startsWith('http://') || path.startsWith('https://')) {
-      content = Image.network(
+      return _buildPlaceholder(context);
+    }
+
+    // Network URLs and Flutter Web object URLs (from image_picker on Web)
+    if (path.startsWith('http://') ||
+        path.startsWith('https://') ||
+        path.startsWith('blob:')) {
+      return Image.network(
         path,
         width: width,
         height: height,
@@ -48,10 +66,32 @@ class RecipeImageView extends StatelessWidget {
         },
         errorBuilder: (context, error, stackTrace) => _buildPlaceholder(context),
       );
-    } else {
-      final file = File(path);
-      content = Image.file(
-        file,
+    }
+
+    // Base64 data URIs
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        if (commaIdx != -1) {
+          final bytes = base64Decode(path.substring(commaIdx + 1));
+          return Image.memory(
+            bytes,
+            width: width,
+            height: height,
+            fit: fit,
+            errorBuilder: (context, error, stackTrace) =>
+                _buildPlaceholder(context),
+          );
+        }
+      } catch (_) {
+        return _buildPlaceholder(context);
+      }
+    }
+
+    // Bundled asset images
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
         width: width,
         height: height,
         fit: fit,
@@ -59,14 +99,19 @@ class RecipeImageView extends StatelessWidget {
       );
     }
 
-    if (borderRadius != null) {
-      return ClipRRect(
-        borderRadius: borderRadius!,
-        child: content,
-      );
+    // Image.file is unsupported on Flutter Web; fall back gracefully to placeholder
+    if (kIsWeb) {
+      return _buildPlaceholder(context);
     }
 
-    return content;
+    final file = File(path);
+    return Image.file(
+      file,
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) => _buildPlaceholder(context),
+    );
   }
 
   Widget _buildPlaceholder(BuildContext context) {
